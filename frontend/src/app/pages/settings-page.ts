@@ -179,8 +179,7 @@ export class SettingsPage implements OnInit {
   }
 
   protected onLocaleChange(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    const locale: AppLocale = value;
+    const locale: AppLocale = (event.currentTarget as HTMLSelectElement).value;
     this.profileForm.controls.locale.setValue(locale);
     void this.preferences.setLocale(locale).catch((error: unknown) => {
       this.profileForm.controls.locale.setValue(this.preferences.locale());

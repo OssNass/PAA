@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <clipPath id="pamUserClip">
+      <path fill-rule="evenodd" d="M0 0H48V48H0V0ZM24 23C23.4477 23 23 23.4477 23 24V40C23 41.6569 24.3431 43 26 43H40C41.6569 43 43 41.6569 43 40V26C43 24.3431 41.6569 23 40 23H24Z" />
+    </clipPath>
+  </defs>
+
+  
+  <g clip-path="url(#pamUserClip)" fill="#3478f6">
+    <circle cx="22" cy="14" r="6" />
+    <path d="M10 34C10 27.9249 14.9249 23 21 23H23C29.0751 23 34 27.9249 34 34V35C34 36.1046 33.1046 37 32 37H12C10.8954 37 10 36.1046 10 35V34Z" />
+  </g>
+
+  
+  <rect x="26" y="25" width="14" height="14" rx="4.5" fill="#3478f6" />
+
+  
+  <path d="M29.8 32.2L32 34.4L36.2 29.8" fill="none" stroke="#f3f5f8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
