@@ -1,0 +1,111 @@
+@if (auth.isAuthenticated()) {
+  <div class="min-h-screen">
+    <aside
+      class="fixed inset-y-0 left-0 z-10 flex w-[248px] flex-col border-r border-border bg-white px-[18px] py-7 max-[760px]:static max-[760px]:w-auto max-[760px]:border-r-0 max-[760px]:border-b max-[760px]:px-4 max-[760px]:py-3.5"
+    >
+      <a
+        class="flex items-center gap-3 px-2 text-inherit no-underline max-[760px]:px-0"
+        routerLink="/"
+        aria-label="PAA home"
+      >
+        <span
+          class="grid size-[38px] place-items-center rounded-xl bg-accent text-[19px] font-bold text-white"
+          >P</span
+        >
+        <span class="grid gap-[3px] text-[15px] font-bold tracking-tight">
+          PAA<span class="text-[9px] font-semibold tracking-[.13em] text-muted"
+            >{{ 'PERSONAL FINANCE' | translate }}</span
+          >
+        </span>
+      </a>
+
+      <p
+        class="mb-3 ml-2 mt-12 text-[10px] font-bold tracking-[.12em] text-muted max-[760px]:hidden"
+      >
+        {{ 'WORKSPACE' | translate }}
+      </p>
+      <nav
+        class="mt-0 grid gap-1 max-[760px]:mt-3.5 max-[760px]:flex max-[760px]:gap-1 max-[760px]:overflow-x-auto"
+        [attr.aria-label]="'Main navigation' | translate"
+      >
+        @for (item of navigation; track item.path) {
+          <a
+            class="flex min-h-[42px] items-center gap-3 rounded-lg px-[11px] text-[13px] font-medium text-[#647064] no-underline transition-colors hover:bg-[#edf2eb] hover:text-accent-dark [&.active]:bg-[#edf2eb] [&.active]:font-bold [&.active]:text-accent-dark max-[760px]:min-h-9 max-[760px]:shrink-0 max-[760px]:px-2.5 max-[760px]:text-xs"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+          >
+            <span
+              class="size-[7px] rounded-sm border-[1.5px] border-current max-[760px]:hidden [&.active>span]:border-accent [&.active>span]:bg-accent"
+              aria-hidden="true"
+            ></span>
+            {{ item.label | translate }}
+          </a>
+        }
+      </nav>
+
+      <div
+        class="mt-auto flex items-center gap-2.5 px-2 py-3 text-[11px] text-muted max-[760px]:hidden"
+      >
+        <span class="size-[7px] rounded-full bg-[#63a77b]" aria-hidden="true"></span>
+        <span>{{ 'Private workspace' | translate }}</span>
+      </div>
+    </aside>
+
+    <div class="ml-[248px] min-h-screen max-[760px]:ml-0">
+      <header
+        class="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-border bg-background/90 px-[42px] backdrop-blur-xl max-[760px]:h-[52px] max-[760px]:px-5"
+      >
+        <span class="text-xs text-[#687369]"
+          >{{ 'Personal Finance' | translate }} <span class="mx-[7px] text-[#a1a99f]">/</span>
+          {{ 'Workspace' | translate }}</span
+        >
+        <div class="flex items-center gap-5 max-[760px]:gap-3">
+          <button
+            type="button"
+            class="text-xs font-semibold text-accent-dark"
+            (click)="preferences.toggleTheme()"
+          >
+            {{ (preferences.theme() === 'light' ? 'Dark mode' : 'Light mode') | translate }}
+          </button>
+          <details #accountMenu class="relative">
+            <summary
+              class="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold text-accent-dark [&::-webkit-details-marker]:hidden"
+              [attr.aria-label]="'Account menu' | translate"
+            >
+              <span class="max-w-36 truncate text-[#687369]">{{
+                auth.session()?.full_name || ('Account' | translate)
+              }}</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div
+              class="absolute end-0 top-full z-20 mt-2 grid min-w-40 gap-1 rounded-lg border border-border bg-white p-1.5 shadow-lg"
+            >
+              <a
+                class="rounded-md px-3 py-2 text-xs font-medium text-[#687369] no-underline hover:bg-[#edf2eb] hover:text-accent-dark"
+                routerLink="/settings"
+                (click)="accountMenu.open = false"
+              >
+                {{ 'Configuration' | translate }}
+              </a>
+              <button
+                type="button"
+                class="rounded-md border-0 bg-transparent px-3 py-2 text-start text-xs font-semibold text-accent-dark hover:bg-[#edf2eb]"
+                (click)="logout()"
+              >
+                {{ 'Sign out' | translate }}
+              </button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <main
+        class="mx-auto w-full max-w-[1204px] px-[42px] pb-16 pt-[46px] max-[760px]:px-5 max-[760px]:pb-12 max-[760px]:pt-8"
+      >
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+} @else {
+  <router-outlet />
+}

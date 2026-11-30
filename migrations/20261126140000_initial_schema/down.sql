@@ -1,0 +1,10 @@
+DROP TABLE oidc_login_states;
+DROP TABLE auth_sessions;
+DROP TABLE attachments;
+DROP TABLE transactions;
+DROP TABLE payees;
+DROP TABLE categories;
+DROP TABLE accounts;
+DROP TABLE app_users;
+DROP TABLE tsid_id_registry;
+DROP FUNCTION tsid_id();

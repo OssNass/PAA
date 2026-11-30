@@ -1,0 +1,28 @@
+[package]
+name = "paa"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+argon2 = "0.5"
+base64 = "0.22"
+bigdecimal = { version = "0.4", features = ["serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+diesel = { version = "2.2", features = ["postgres", "r2d2", "chrono", "numeric"] }
+diesel_migrations = "2.2"
+dotenvy = "0.15"
+hmac = "0.12"
+openidconnect = { version = "4.1", features = ["reqwest-blocking"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs"] }
+utoipa = { version = "6", features = ["chrono"] }
+utoipa-swagger-ui = { version = "10", features = ["axum"] }

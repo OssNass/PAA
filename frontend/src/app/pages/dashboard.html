@@ -1,0 +1,159 @@
+<section class="mb-8 mt-3.5 max-w-[650px] sm:mb-9">
+  <p class="mb-3 text-[10px] font-bold tracking-[.15em] text-accent">{{ 'YOUR FINANCES, IN ONE PLACE' | translate }}</p>
+  <h1 class="m-0 text-[clamp(30px,5vw,42px)] font-semibold leading-tight tracking-[-.055em]">
+    {{ 'A clearer view of your money.' | translate }}
+  </h1>
+  <p class="mt-3 max-w-[470px] text-[13px] leading-7 text-[#788177]">
+    {{ 'Your latest activity and most-used accounts, all in one place.' | translate }}
+  </p>
+</section>
+
+@if (errorMessage()) {
+  <p class="mb-4 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-800" role="alert">
+    {{ errorMessage() }}
+  </p>
+}
+
+<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,.8fr)]">
+  <section
+    class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm sm:p-5"
+    aria-labelledby="latest-heading"
+  >
+    <header class="mb-4 flex items-start justify-between gap-3">
+      <div>
+        <p class="mb-1.5 text-[9px] font-bold tracking-[.15em] text-accent">{{ 'RECENT ACTIVITY' | translate }}</p>
+        <h2 id="latest-heading" class="m-0 text-[15px] font-semibold tracking-tight">
+          {{ 'Latest transactions' | translate }}
+        </h2>
+      </div>
+      <a
+        class="whitespace-nowrap text-[11px] font-semibold text-accent-dark no-underline hover:underline"
+        routerLink="/transactions"
+      >
+        {{ 'View all' | translate }} <span aria-hidden="true">→</span>
+      </a>
+    </header>
+
+    @if (loading()) {
+      <p
+        class="grid min-h-32 place-items-center border-t border-[#eff1ed] text-center text-xs text-muted"
+      >
+        {{ 'Loading your latest activity…' | translate }}
+      </p>
+    } @else if (transactions().length === 0) {
+      <div
+        class="grid min-h-32 place-content-center justify-items-center gap-2.5 border-t border-[#eff1ed] text-center text-[11px] text-muted"
+      >
+        <span
+          class="size-[25px] rounded-lg border border-[#b7c5b4] bg-[#edf2eb]"
+          aria-hidden="true"
+        ></span>
+        <p class="m-0">{{ 'No transactions yet.' | translate }}</p>
+        <a
+          class="font-semibold text-accent-dark no-underline hover:underline"
+          routerLink="/transactions"
+          >{{ 'Add your first transaction' | translate }}</a
+        >
+      </div>
+    } @else {
+      <div>
+        @for (transaction of transactions().slice(0, 6); track transaction.id) {
+          <article class="flex min-h-[65px] items-center gap-2.5 border-t border-[#eff1ed]">
+            <span
+              class="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-[#f0f2ed] text-base font-semibold text-[#65705f] [&.income]:bg-[#edf5ed] [&.income]:text-[#3d7b4b] [&.expense]:bg-[#fbefed] [&.expense]:text-[#a64b42]"
+              [class]="transaction.kind"
+              aria-hidden="true"
+            >
+              {{ transaction.kind === 'income' ? '+' : transaction.kind === 'expense' ? '−' : '↔' }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <h3 class="m-0 truncate text-xs font-semibold">{{ titleFor(transaction) | translate }}</h3>
+              <p class="mt-1 truncate text-[10px] text-muted">
+                {{ accountNameFor(transaction) }} <span class="mx-1">·</span>
+                {{ transaction.occurred_at | date: 'medium':undefined:preferences.formatLocale() }}
+              </p>
+            </div>
+            <span
+              class="whitespace-nowrap text-[10px] font-semibold text-[#49564a] sm:text-[11px] [&.income]:text-[#3d7b4b] [&.expense]:text-[#a64b42]"
+              [class]="transaction.kind"
+            >
+              {{ transaction.kind === 'expense' ? '−' : transaction.kind === 'income' ? '+' : '' }}
+              {{
+                transaction.amount
+                  | currency: currencyFor(transaction):'symbol':'1.2-2':preferences.formatLocale()
+              }}
+            </span>
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section
+    class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm sm:p-5"
+    aria-labelledby="used-accounts-heading"
+  >
+    <header class="mb-4 flex items-start justify-between gap-3">
+      <div>
+        <p class="mb-1.5 text-[9px] font-bold tracking-[.15em] text-accent">{{ 'ACCOUNT ACTIVITY' | translate }}</p>
+        <h2 id="used-accounts-heading" class="m-0 text-[15px] font-semibold tracking-tight">
+          {{ 'Most used accounts' | translate }}
+        </h2>
+      </div>
+      <a
+        class="whitespace-nowrap text-[11px] font-semibold text-accent-dark no-underline hover:underline"
+        routerLink="/accounts"
+      >
+        {{ 'Manage' | translate }} <span aria-hidden="true">→</span>
+      </a>
+    </header>
+
+    @if (loading()) {
+      <p
+        class="grid min-h-32 place-items-center border-t border-[#eff1ed] text-center text-xs text-muted"
+      >
+        {{ 'Loading your accounts…' | translate }}
+      </p>
+    } @else if (accountUsage().length === 0) {
+      <div
+        class="grid min-h-32 place-content-center justify-items-center gap-2.5 border-t border-[#eff1ed] text-center text-[11px] text-muted"
+      >
+        <span
+          class="size-[25px] rounded-lg border border-[#b7c5b4] bg-[#edf2eb]"
+          aria-hidden="true"
+        ></span>
+        <p class="m-0">{{ 'Add an account to see activity here.' | translate }}</p>
+        <a
+          class="font-semibold text-accent-dark no-underline hover:underline"
+          routerLink="/accounts"
+          >{{ 'Create an account' | translate }}</a
+        >
+      </div>
+    } @else {
+      <div>
+        @for (item of accountUsage(); track item.account.id; let index = $index) {
+          <article class="flex min-h-[65px] items-center gap-3 border-t border-[#eff1ed]">
+            <span class="text-[10px] font-bold tabular-nums text-[#a1a99f]">
+              {{ (index + 1).toString().padStart(2, '0') }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <h3 class="m-0 truncate text-xs font-semibold">{{ item.account.name }}</h3>
+              <p class="mt-1 truncate text-[10px] capitalize text-muted">
+                {{ item.account.kind | translate }} · {{ item.account.currency }}
+              </p>
+            </div>
+            <span class="grid justify-items-end text-xs font-bold tabular-nums text-[#414e43]">
+              {{ item.count }}
+              <small class="mt-1 text-[9px] font-normal text-muted">
+                {{ (item.count === 1 ? 'transaction' : 'transactions') | translate }}
+              </small>
+            </span>
+          </article>
+        }
+      </div>
+      <p class="mt-2.5 text-[9px] leading-relaxed text-[#929a90]">
+        {{ 'Ranked by activity across your latest 100 transactions.' | translate }}
+      </p>
+    }
+  </section>
+</div>

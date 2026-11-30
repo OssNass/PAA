@@ -1,0 +1,321 @@
+<header
+  class="mb-7 mt-3.5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end"
+>
+  <div>
+    <p class="mb-2.5 text-[10px] font-bold tracking-[.15em] text-accent">{{ 'YOUR FINANCES' | translate }}</p>
+    <h1 class="m-0 text-[34px] font-semibold tracking-[-.045em]">{{ 'Transactions' | translate }}</h1>
+    <p class="mt-2 text-[13px] text-muted">{{ 'Record and review income, expenses, and transfers.' | translate }}</p>
+  </div>
+  @if (!formVisible()) {
+    <button
+      type="button"
+      class="rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-dark"
+      (click)="startCreate()"
+    >
+      {{ 'Add transaction' | translate }}
+    </button>
+  }
+</header>
+
+@if (errorMessage()) {
+  <p class="mb-4 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-800" role="alert">
+    {{ errorMessage() }}
+  </p>
+}
+@if (successMessage()) {
+  <p class="mb-4 rounded-lg bg-green-50 px-3 py-2.5 text-xs text-green-800" role="status">
+    {{ successMessage() }}
+  </p>
+}
+
+@if (formVisible()) {
+  <section
+    class="mb-5 rounded-xl border border-border bg-white p-4 sm:p-6"
+    aria-labelledby="transaction-form-heading"
+  >
+    <div class="mb-5 flex items-center justify-between gap-4">
+      <div>
+        <p class="mb-1 text-[10px] font-bold tracking-[.15em] text-accent">
+          {{ (editingId() ? 'UPDATE DETAILS' : 'NEW ACTIVITY') | translate }}
+        </p>
+        <h2 id="transaction-form-heading" class="m-0 text-base font-semibold">
+          {{ (editingId() ? 'Edit transaction' : 'Add a transaction') | translate }}
+        </h2>
+      </div>
+      <button
+        type="button"
+        class="text-xs font-semibold text-accent-dark hover:underline"
+        (click)="cancelForm()"
+      >
+        {{ 'Cancel' | translate }}
+      </button>
+    </div>
+
+    @if (dependenciesLoading()) {
+      <p class="text-xs text-muted">{{ 'Loading accounts and transaction options…' | translate }}</p>
+    } @else if (dependenciesError()) {
+      <p class="rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-800" role="alert">
+        {{ dependenciesError() }}
+      </p>
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+            {{ 'Type' | translate }}
+            <select
+              class="min-h-10 rounded-md border border-border bg-white px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+              formControlName="kind"
+              (change)="updateKindValidators()"
+            >
+              <option value="expense">{{ 'Expense' | translate }}</option>
+              <option value="income">{{ 'Income' | translate }}</option>
+              <option value="transfer">{{ 'Transfer' | translate }}</option>
+            </select>
+          </label>
+          @if (form.controls.kind.value !== 'transfer') {
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'Account' | translate }}
+              <select
+                class="min-h-10 rounded-md border border-border bg-white px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="account_id"
+              >
+                <option value="">{{ 'Select an account' | translate }}</option>
+                @for (account of accounts(); track account.id) {
+                  <option [value]="account.id">{{ account.name }} · {{ account.currency }}</option>
+                }
+              </select>
+            </label>
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'Category' | translate }}
+              <select
+                class="min-h-10 rounded-md border border-border bg-white px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="category_id"
+              >
+                <option value="">{{ 'Select a category' | translate }}</option>
+                @for (category of categories(); track category.id) {
+                  <option [value]="category.id">{{ category.name }}</option>
+                }
+              </select>
+            </label>
+            <div class="grid content-start gap-1.5">
+              <label
+                class="grid gap-1.5 text-xs font-semibold text-[#4d594e]"
+                for="transaction-payee"
+              >
+                {{ 'Payee' | translate }}
+                <select
+                  id="transaction-payee"
+                  class="min-h-10 rounded-md border border-border bg-white px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                  formControlName="payee_id"
+                  (change)="onPayeeSelection($event)"
+                >
+                  <option value="">{{ 'Select a payee' | translate }}</option>
+                  @for (payee of payees(); track payee.id) {
+                    <option [value]="payee.id">{{ payee.name }}</option>
+                  }
+                  <option value="__new_payee__">{{ '+ Add a new payee…' | translate }}</option>
+                </select>
+              </label>
+              @if (addingPayee()) {
+                <div class="flex gap-2">
+                  <input
+                    class="min-h-10 min-w-0 flex-1 rounded-md border border-border px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                    [attr.aria-label]="'New payee name' | translate"
+                    [placeholder]="'New payee name' | translate"
+                    [value]="newPayeeName()"
+                    (input)="onNewPayeeInput($event)"
+                    (keydown.enter)="addPayee($event)"
+                  />
+                  <button
+                    type="button"
+                    class="shrink-0 rounded-lg bg-accent px-3 text-xs font-semibold text-white hover:bg-accent-dark disabled:opacity-60"
+                    [disabled]="savingPayee()"
+                    (click)="addPayee()"
+                  >
+                    {{ (savingPayee() ? 'Adding…' : 'Add') | translate }}
+                  </button>
+                </div>
+                @if (payeeError()) {
+                  <p class="m-0 text-[11px] text-red-800" role="alert">{{ payeeError() }}</p>
+                }
+              }
+            </div>
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'Amount' | translate }}
+              <input
+                class="min-h-10 rounded-md border border-border px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="amount"
+                inputmode="decimal"
+                placeholder="0.00"
+              />
+            </label>
+          } @else {
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'From account' | translate }}
+              <select
+                class="min-h-10 rounded-md border border-border bg-white px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="source_account_id"
+              >
+                <option value="">{{ 'Select source account' | translate }}</option>
+                @for (account of accounts(); track account.id) {
+                  <option [value]="account.id">{{ account.name }} · {{ account.currency }}</option>
+                }
+              </select>
+            </label>
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'To account' | translate }}
+              <select
+                class="min-h-10 rounded-md border border-border bg-white px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="target_account_id"
+              >
+                <option value="">{{ 'Select target account' | translate }}</option>
+                @for (account of accounts(); track account.id) {
+                  <option [value]="account.id">{{ account.name }} · {{ account.currency }}</option>
+                }
+              </select>
+            </label>
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'Amount sent' | translate }}
+              <input
+                class="min-h-10 rounded-md border border-border px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="amount"
+                inputmode="decimal"
+                placeholder="0.00"
+              />
+            </label>
+            <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+              {{ 'Amount received' | translate }}
+              <input
+                class="min-h-10 rounded-md border border-border px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+                formControlName="target_amount"
+                inputmode="decimal"
+                placeholder="0.00"
+              />
+            </label>
+          }
+          <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">
+            {{ 'Date and time' | translate }}
+            <input
+              class="min-h-10 rounded-md border border-border px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+              type="datetime-local"
+              formControlName="occurred_at"
+            />
+          </label>
+          <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e] sm:col-span-2">
+            {{ 'Description' | translate }} <span class="font-normal text-muted">{{ '(optional)' | translate }}</span>
+            <input
+              class="min-h-10 rounded-md border border-border px-2.5 text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+              formControlName="description"
+              [placeholder]="'Add a note' | translate"
+            />
+          </label>
+        </div>
+        @if (form.invalid && form.touched) {
+          <p class="mt-3 text-xs text-red-800">{{ 'Complete all required transaction fields.' | translate }}</p>
+        }
+        @if (formError()) {
+          <p class="mt-3 rounded-lg bg-red-50 px-3 py-2.5 text-xs text-red-800" role="alert">
+            {{ formError() }}
+          </p>
+        }
+        <div class="mt-5 flex justify-end gap-2.5">
+          <button
+            type="button"
+            class="min-h-10 rounded-lg border border-border bg-white px-4 text-xs font-semibold text-[#566157]"
+            (click)="cancelForm()"
+          >
+            {{ 'Cancel' | translate }}
+          </button>
+          <button
+            type="submit"
+            class="min-h-10 rounded-lg bg-accent px-4 text-xs font-semibold text-white hover:bg-accent-dark disabled:cursor-wait disabled:opacity-60"
+            [disabled]="saving()"
+          >
+            {{ (saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Create transaction') | translate }}
+          </button>
+        </div>
+      </form>
+    }
+  </section>
+}
+
+<section class="grid gap-2.5" [attr.aria-label]="'Transactions' | translate">
+  @if (loading() && transactions().length === 0) {
+    <p class="rounded-xl border border-border bg-white p-8 text-center text-xs text-muted">
+      {{ 'Loading transactions…' | translate }}
+    </p>
+  } @else if (transactions().length === 0) {
+    <div class="rounded-xl border border-dashed border-[#d8dfd5] px-5 py-9 text-center">
+      <span
+        class="mx-auto block size-7 rounded-lg border border-[#b7c5b4] bg-[#edf2eb]"
+        aria-hidden="true"
+      ></span>
+      <h2 class="mt-3 text-base font-semibold">{{ 'No transactions yet' | translate }}</h2>
+      <p class="mt-2 text-xs text-muted">{{ 'Add your first transaction to see your activity here.' | translate }}</p>
+      @if (!formVisible()) {
+        <button
+          type="button"
+          class="mt-3 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:bg-accent-dark"
+          (click)="startCreate()"
+        >
+          {{ 'Add transaction' | translate }}
+        </button>
+      }
+    </div>
+  } @else {
+    @for (transaction of transactions(); track transaction.id) {
+      <article
+        class="flex min-h-[72px] min-w-0 items-center gap-2.5 rounded-xl border border-border bg-white p-3 sm:gap-4 sm:px-4"
+      >
+        <div
+          class="grid size-[38px] shrink-0 place-items-center rounded-xl bg-[#f0f2ed] text-base font-semibold text-[#65705f] [&.income]:bg-[#edf5ed] [&.income]:text-[#3d7b4b] [&.expense]:bg-[#fbefed] [&.expense]:text-[#a64b42]"
+          [class]="transaction.kind"
+          aria-hidden="true"
+        >
+          {{ transaction.kind === 'income' ? '+' : transaction.kind === 'expense' ? '−' : '↔' }}
+        </div>
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-[13px] font-semibold">
+            {{ (transaction.description || titleFor(transaction)) | translate }}
+          </h2>
+          <p class="mt-1 truncate text-[11px] text-muted">
+            {{ subtitleFor(transaction) }} <span class="mx-1">·</span>
+            {{ transaction.occurred_at | date: 'medium':undefined:preferences.formatLocale() }}
+          </p>
+        </div>
+        <div
+          class="shrink-0 whitespace-nowrap text-[11px] font-semibold text-[#49564a] sm:text-xs [&.income]:text-[#3d7b4b] [&.expense]:text-[#a64b42]"
+          [class]="transaction.kind"
+        >
+          {{ transaction.kind === 'expense' ? '−' : transaction.kind === 'income' ? '+' : '' }}
+          {{
+            transaction.amount
+              | currency: currencyFor(transaction):'symbol':'1.2-2':preferences.formatLocale()
+          }}
+        </div>
+        <button
+          type="button"
+          class="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-accent-dark hover:bg-[#edf2eb]"
+          [attr.aria-label]="
+            ('Edit transaction' | translate) + ' ' + (transaction.description || titleFor(transaction))
+          "
+          (click)="startEdit(transaction)"
+        >
+          {{ 'Edit' | translate }}
+        </button>
+      </article>
+    }
+    @if (hasMore()) {
+      <div class="flex justify-center p-2">
+        <button
+          type="button"
+          class="min-h-10 rounded-lg border border-border bg-white px-4 text-xs font-semibold text-[#566157] disabled:cursor-wait disabled:opacity-60"
+          [disabled]="loading()"
+          (click)="loadMore()"
+        >
+          {{ (loading() ? 'Loading…' : 'Load more') | translate }}
+        </button>
+      </div>
+    }
+  }
+</section>

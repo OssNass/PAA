@@ -1,0 +1,4 @@
+/target
+.env
+/.idea
+/docker-compose.yaml

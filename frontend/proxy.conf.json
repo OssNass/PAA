@@ -1,0 +1,41 @@
+{
+  "/healthz": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/auth/**": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/accounts/**": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/accounts": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/categories/**": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/categories": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/payees/**": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/payees": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/transactions/**": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/transactions": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/swagger-ui": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/swagger-ui/**": {
+    "target": "http://127.0.0.1:3000"
+  },
+  "/api-docs/**": {
+    "target": "http://127.0.0.1:3000"
+  }
+}
