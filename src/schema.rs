@@ -41,6 +41,7 @@ diesel::table! {
         name -> Text,
         kind -> Text,
         currency -> Varchar,
+        initial_balance -> Numeric,
         bank_name -> Nullable<Text>,
         account_number -> Nullable<Text>,
         application_name -> Nullable<Text>,

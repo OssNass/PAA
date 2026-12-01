@@ -25,12 +25,13 @@ credentials, then build and start the complete application:
 docker compose up --build
 ```
 
-Docker Compose builds the Angular frontend and Rust backend into one image,
-starts PostgreSQL, and serves the application at <http://127.0.0.1:3000/>.
-PostgreSQL data and uploaded attachments are stored in named volumes. To build
-only the application image, run `docker build -t paa .`; configure the required
-environment variables and mount persistent storage for `/app/uploads` when
-starting the container.
+Docker Compose builds the Angular frontend and Rust backend into a versioned
+image, starts PostgreSQL, and serves the application at
+<http://127.0.0.1:3000/>. Set `PAA_VERSION` in `.env` to select the image tag;
+the default in `.env.example` matches the application version. Published images
+receive version tags when a `v*` Git tag is pushed. Set `SITE_DOMAIN`,
+`POSTGRES_DATA`, and `PAA_DATA` in `.env` for server deployment. PostgreSQL data
+and uploaded attachments use the configured host paths.
 
 ## Angular frontend
 
@@ -47,6 +48,10 @@ UI to the backend. See `frontend/README.md` for details.
 - `FRONTEND_DIR`: Angular build output to serve (default `./frontend/dist/frontend/browser`)
 - `ENABLE_REGISTRATION`: allow local email/password registration (default `true`);
   set to `false` to disable new local accounts. This does not disable OIDC.
+- `ENABLE_PASSWORD_LOGIN`: set to `false` for OIDC-only authentication. This
+  disables password login, local registration, and password changes; the service
+  requires a configured OIDC provider in this mode.
+- `OIDC_BUTTON_CAPTION`: optional custom label for the OIDC sign-in button.
 - `RUST_LOG`: tracing filter (default `info`)
 - `JWT_SECRET`: required stable signing secret of at least 32 bytes
 - `ACCESS_TOKEN_TTL_SECONDS`: JWT access-token lifetime (default `300`)
@@ -55,8 +60,13 @@ UI to the backend. See `frontend/README.md` for details.
   Argon2id password-hash parameters (defaults `19456`, `2`, and `1`)
 - `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and
   `OIDC_REDIRECT_URL`: configure all four to enable one standards-based OIDC
-  provider. OIDC discovery is used; authorization codes are validated with
-  state, nonce, and PKCE.
+  provider. For deployment, set `OIDC_REDIRECT_URL` to the public HTTPS
+  callback URL and register that exact URL with the identity provider. OIDC
+  discovery is used; authorization codes are validated with state, nonce, and
+  PKCE.
+
+Accounts of every type accept an initial balance. It is included in the balance
+reported by `GET /accounts/{id}/balance` alongside subsequent transactions.
 
 Keep the service bound to localhost unless it is deployed behind suitable
 transport security. Generate a strong `JWT_SECRET` (for example with

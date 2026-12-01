@@ -10,8 +10,10 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly sessionState = signal<Session | null>(this.readSession());
   private refreshRequest?: Observable<Session>;
+  readonly passwordLoginEnabled = signal(false);
   readonly registrationEnabled = signal(false);
   readonly oidcEnabled = signal(false);
+  readonly oidcButtonCaption = signal('Sign in with OpenID Connect');
   readonly session = this.sessionState.asReadonly();
   readonly isAuthenticated = computed(() => this.sessionState() !== null);
 
@@ -26,10 +28,13 @@ export class AuthService {
   loadAuthConfig(): void {
     this.http.get<AuthConfig>('/auth/config').subscribe({
       next: (config) => {
+        this.passwordLoginEnabled.set(config.password_login_enabled);
         this.registrationEnabled.set(config.registration_enabled);
         this.oidcEnabled.set(config.oidc_enabled);
+        this.oidcButtonCaption.set(config.oidc_button_caption);
       },
       error: (error: unknown) => {
+        this.passwordLoginEnabled.set(false);
         this.registrationEnabled.set(false);
         this.oidcEnabled.set(false);
         console.error('Could not load authentication configuration.', error);

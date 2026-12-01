@@ -16,8 +16,10 @@ export class LoginPage implements OnDestroy, OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly preferences = inject(PreferencesService);
+  protected readonly passwordLoginEnabled = this.auth.passwordLoginEnabled;
   protected readonly registrationEnabled = this.auth.registrationEnabled;
   protected readonly oidcEnabled = this.auth.oidcEnabled;
+  protected readonly oidcButtonCaption = this.auth.oidcButtonCaption;
   protected readonly isRegistering = signal(false);
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal('');

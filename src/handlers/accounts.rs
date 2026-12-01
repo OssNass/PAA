@@ -54,6 +54,8 @@ pub(crate) struct Account {
     kind: String,
     #[schema(example = "EUR")]
     currency: String,
+    #[schema(value_type = String, example = "100.00")]
+    initial_balance: BigDecimal,
     bank_name: Option<String>,
     account_number: Option<String>,
     application_name: Option<String>,
@@ -66,6 +68,8 @@ pub(crate) struct CreateAccount {
     name: String,
     kind: AccountKind,
     currency: String,
+    #[serde(default = "zero_balance")]
+    initial_balance: String,
     bank_name: Option<String>,
     account_number: Option<String>,
     application_name: Option<String>,
@@ -79,6 +83,7 @@ struct NewAccount {
     name: String,
     kind: String,
     currency: String,
+    initial_balance: BigDecimal,
     bank_name: Option<String>,
     account_number: Option<String>,
     application_name: Option<String>,
@@ -91,6 +96,7 @@ struct AccountChangeset {
     name: String,
     kind: String,
     currency: String,
+    initial_balance: Option<BigDecimal>,
     bank_name: Option<Option<String>>,
     account_number: Option<Option<String>>,
     application_name: Option<Option<String>>,
@@ -105,6 +111,17 @@ fn nonempty(value: &Option<String>) -> bool {
     value.as_ref().is_some_and(|item| !item.is_empty())
 }
 
+fn zero_balance() -> String {
+    "0".to_owned()
+}
+
+fn parse_initial_balance(value: &str) -> Result<BigDecimal, ApiError> {
+    value
+        .trim()
+        .parse::<BigDecimal>()
+        .map_err(|_| ApiError::bad_request("initial_balance must be a valid decimal string"))
+}
+
 fn account_fields(
     input: CreateAccount,
 ) -> Result<
@@ -112,6 +129,7 @@ fn account_fields(
         String,
         String,
         String,
+        BigDecimal,
         Option<String>,
         Option<String>,
         Option<String>,
@@ -121,6 +139,7 @@ fn account_fields(
 > {
     let name = input.name.trim().to_owned();
     let currency = input.currency.trim().to_ascii_uppercase();
+    let initial_balance = parse_initial_balance(&input.initial_balance)?;
     let bank_name = trim_optional(input.bank_name);
     let account_number = trim_optional(input.account_number);
     let application_name = trim_optional(input.application_name);
@@ -175,6 +194,7 @@ fn account_fields(
         name,
         input.kind.as_str().to_owned(),
         currency,
+        initial_balance,
         bank_name,
         account_number,
         application_name,
@@ -225,14 +245,23 @@ pub(crate) async fn create_account(
     Extension(user): Extension<AuthUser>,
     Json(input): Json<CreateAccount>,
 ) -> Result<(StatusCode, Json<Account>), ApiError> {
-    let (name, kind, currency, bank_name, account_number, application_name, external_id) =
-        account_fields(input)?;
+    let (
+        name,
+        kind,
+        currency,
+        initial_balance,
+        bank_name,
+        account_number,
+        application_name,
+        external_id,
+    ) = account_fields(input)?;
 
     let new_account = NewAccount {
         user_id: user.user_id,
         name,
         kind,
         currency,
+        initial_balance,
         bank_name,
         account_number,
         application_name,
@@ -269,12 +298,21 @@ pub(crate) async fn update_account(
     Path(id): Path<Tsid>,
     Json(input): Json<CreateAccount>,
 ) -> Result<Json<Account>, ApiError> {
-    let (name, kind, currency, bank_name, account_number, application_name, external_id) =
-        account_fields(input)?;
+    let (
+        name,
+        kind,
+        currency,
+        initial_balance,
+        bank_name,
+        account_number,
+        application_name,
+        external_id,
+    ) = account_fields(input)?;
     let changes = AccountChangeset {
         name,
         kind,
         currency,
+        initial_balance: Some(initial_balance),
         bank_name: Some(bank_name),
         account_number: Some(account_number),
         application_name: Some(application_name),
@@ -369,7 +407,7 @@ pub(crate) async fn get_account_balance(
             .load::<Transaction>(connection)
             .map_err(ApiError::from_database)?;
 
-        let mut total = BigDecimal::from(0);
+        let mut total = account.initial_balance.clone();
         for transaction in entries {
             match transaction.kind.as_str() {
                 "income" if transaction.account_id == Some(id) => total += transaction.amount,
@@ -391,4 +429,25 @@ pub(crate) async fn get_account_balance(
     })
     .await?;
     Ok(Json(balance))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_initial_balance, zero_balance};
+
+    #[test]
+    fn parses_signed_initial_balances() {
+        assert_eq!(
+            parse_initial_balance(" -10.25 ").unwrap().to_string(),
+            "-10.25"
+        );
+        assert_eq!(parse_initial_balance("0").unwrap().to_string(), "0");
+    }
+
+    #[test]
+    fn rejects_invalid_initial_balances() {
+        assert!(parse_initial_balance("").is_err());
+        assert!(parse_initial_balance("not-a-number").is_err());
+        assert_eq!(zero_balance(), "0");
+    }
 }

@@ -7,7 +7,9 @@ use argon2::Params;
 #[derive(Clone)]
 pub struct AuthConfig {
     pub(crate) jwt_secret: Vec<u8>,
+    pub(crate) password_login_enabled: bool,
     pub(crate) registration_enabled: bool,
+    pub(crate) oidc_button_caption: String,
     pub(crate) access_token_ttl_seconds: i64,
     pub(crate) refresh_token_ttl_seconds: i64,
     pub(crate) argon2_memory_kib: u32,
@@ -23,7 +25,14 @@ impl AuthConfig {
         }
         let access_token_ttl_seconds = positive_env("ACCESS_TOKEN_TTL_SECONDS", 300)?;
         let refresh_token_ttl_seconds = positive_env("REFRESH_TOKEN_TTL_SECONDS", 1_296_000)?;
-        let registration_enabled = boolean_env("ENABLE_REGISTRATION", true)?;
+        let password_login_enabled = boolean_env("ENABLE_PASSWORD_LOGIN", true)?;
+        let registration_enabled =
+            password_login_enabled && boolean_env("ENABLE_REGISTRATION", true)?;
+        let oidc_button_caption = env::var("OIDC_BUTTON_CAPTION")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "Sign in with OpenID Connect".to_owned());
         let argon2_memory_kib = positive_env("ARGON2_MEMORY_KIB", 19_456)?;
         let argon2_iterations = positive_env("ARGON2_ITERATIONS", 2)?;
         let argon2_parallelism = positive_env("ARGON2_PARALLELISM", 1)?;
@@ -40,13 +49,19 @@ impl AuthConfig {
 
         Ok(Self {
             jwt_secret: jwt_secret.into_bytes(),
+            password_login_enabled,
             registration_enabled,
+            oidc_button_caption,
             access_token_ttl_seconds: i64::from(access_token_ttl_seconds),
             refresh_token_ttl_seconds: i64::from(refresh_token_ttl_seconds),
             argon2_memory_kib,
             argon2_iterations,
             argon2_parallelism,
         })
+    }
+
+    pub fn password_login_enabled(&self) -> bool {
+        self.password_login_enabled
     }
 }
 

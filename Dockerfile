@@ -19,6 +19,7 @@ COPY migrations ./migrations
 RUN cargo build --release --bin paa
 
 FROM debian:bookworm-slim AS runtime
+ARG APP_VERSION=dev
 
 RUN apt-get update \
 && apt-get install -y --no-install-recommends ca-certificates libpq5 \
@@ -33,6 +34,7 @@ RUN chown -R paa:paa /app/frontend
 
 ENV FRONTEND_DIR=/app/frontend
 ENV ATTACHMENT_DIR=/app/uploads
+LABEL org.opencontainers.image.version=$APP_VERSION
 
 USER paa
 EXPOSE 3000

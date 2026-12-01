@@ -147,6 +147,10 @@
         <p class="text-xs leading-relaxed text-muted">
           {{ 'This account uses an identity provider. Manage its password with that provider.' | translate }}
         </p>
+      } @else if (!profile()?.password_change_allowed) {
+        <p class="text-xs leading-relaxed text-muted">
+          {{ 'Password changes are disabled by server configuration.' | translate }}
+        </p>
       } @else if (profile()?.password_change_allowed) {
         <form class="grid gap-3" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
           <label class="grid gap-1.5 text-xs font-semibold text-[#4d594e]">

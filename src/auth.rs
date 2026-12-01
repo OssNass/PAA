@@ -436,7 +436,7 @@ fn session_token(
     responses(
         (status = 201, description = "User created and tokens issued", body = SessionToken),
         (status = 400, description = "Invalid registration data"),
-        (status = 403, description = "Local account registration is disabled"),
+        (status = 403, description = "Password registration is disabled"),
         (status = 409, description = "Email already registered")
     ),
     tag = "Authentication"
@@ -445,7 +445,7 @@ pub(crate) async fn register(
     State(state): State<AppState>,
     Json(input): Json<RegisterRequest>,
 ) -> Result<(StatusCode, Json<SessionToken>), ApiError> {
-    if !state.auth_config.registration_enabled {
+    if !state.auth_config.password_login_enabled || !state.auth_config.registration_enabled {
         return Err(ApiError::new(
             StatusCode::FORBIDDEN,
             "new account registration is disabled",
@@ -502,6 +502,7 @@ pub(crate) async fn register(
     request_body = LoginRequest,
     responses(
         (status = 200, description = "Authenticated and tokens issued", body = SessionToken),
+        (status = 403, description = "Password login is disabled"),
         (status = 401, description = "Invalid credentials")
     ),
     tag = "Authentication"
@@ -510,6 +511,12 @@ pub(crate) async fn login(
     State(state): State<AppState>,
     Json(input): Json<LoginRequest>,
 ) -> Result<Json<SessionToken>, ApiError> {
+    if !state.auth_config.password_login_enabled {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "password login is disabled",
+        ));
+    }
     let email = normalize_email(&input.email)?;
     let device_name = validate_device_name(input.device_name)?;
     let user = run_db(state.pool.clone(), move |connection| {
@@ -803,6 +810,7 @@ pub(crate) async fn get_profile(
     State(state): State<AppState>,
     Extension(user): Extension<AuthUser>,
 ) -> Result<Json<UserProfile>, ApiError> {
+    let password_login_enabled = state.auth_config.password_login_enabled;
     let profile = run_db(state.pool, move |connection| {
         app_users::table
             .filter(app_users::id.eq(user.user_id))
@@ -832,7 +840,8 @@ pub(crate) async fn get_profile(
                         preferred_language,
                         locale,
                         oidc_provided: oidc_provided(&issuer, &subject),
-                        password_change_allowed: password_change_allowed(&password_hash),
+                        password_change_allowed: password_login_enabled
+                            && password_change_allowed(&password_hash),
                     }
                 },
             )
@@ -871,6 +880,7 @@ pub(crate) async fn update_profile(
         .map(validate_preferred_language)
         .transpose()?;
     let locale = input.locale.map(validate_locale).transpose()?;
+    let password_login_enabled = state.auth_config.password_login_enabled;
     let profile = run_db(state.pool, move |connection| {
         let (current_language, current_locale) = app_users::table
             .filter(app_users::id.eq(user.user_id))
@@ -925,7 +935,8 @@ pub(crate) async fn update_profile(
                         preferred_language,
                         locale,
                         oidc_provided: oidc_provided(&issuer, &subject),
-                        password_change_allowed: password_change_allowed(&password_hash),
+                        password_change_allowed: password_login_enabled
+                            && password_change_allowed(&password_hash),
                     }
                 },
             )
@@ -941,6 +952,7 @@ pub(crate) async fn update_profile(
     request_body = ChangePasswordRequest,
     responses(
         (status = 204, description = "Password changed"),
+        (status = 403, description = "Password changes are disabled"),
         (status = 400, description = "Invalid password or current password"),
         (status = 401, description = "Authentication required"),
         (status = 409, description = "The account has no application password to change, or the password changed concurrently")
@@ -953,6 +965,12 @@ pub(crate) async fn change_password(
     Extension(user): Extension<AuthUser>,
     Json(input): Json<ChangePasswordRequest>,
 ) -> Result<StatusCode, ApiError> {
+    if !state.auth_config.password_login_enabled {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "password changes are disabled",
+        ));
+    }
     if input.current_password.len() > 1024 {
         return Err(ApiError::bad_request("current password is too long"));
     }
@@ -1239,7 +1257,9 @@ mod tests {
     fn test_auth_config() -> AuthConfig {
         AuthConfig {
             jwt_secret: b"test-signing-key-with-at-least-32-bytes".to_vec(),
+            password_login_enabled: true,
             registration_enabled: true,
+            oidc_button_caption: "Sign in with OpenID Connect".to_owned(),
             access_token_ttl_seconds: 300,
             refresh_token_ttl_seconds: 1_296_000,
             argon2_memory_kib: 19_456,

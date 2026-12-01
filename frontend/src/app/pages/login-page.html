@@ -61,82 +61,86 @@
       }}
     </p>
 
-    <form class="grid gap-2.5" [formGroup]="form" (ngSubmit)="submit()">
-      @if (isRegistering()) {
-        <label class="mt-1.5 text-xs font-semibold" for="full-name">{{ 'Full name' | translate }}</label>
+    @if (passwordLoginEnabled()) {
+      <form class="grid gap-2.5" [formGroup]="form" (ngSubmit)="submit()">
+        @if (isRegistering()) {
+          <label class="mt-1.5 text-xs font-semibold" for="full-name">{{ 'Full name' | translate }}</label>
+          <input
+            class="min-h-[42px] w-full rounded-lg border border-border px-3 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+            id="full-name"
+            formControlName="full_name"
+            autocomplete="name"
+          />
+          @if (form.controls.full_name.touched && form.controls.full_name.invalid) {
+            <span class="-mt-1 text-[11px] text-red-800">{{ 'Enter your name.' | translate }}</span>
+          }
+        }
+
+        <label class="mt-1.5 text-xs font-semibold" for="email">{{ 'Email' | translate }}</label>
         <input
           class="min-h-[42px] w-full rounded-lg border border-border px-3 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-          id="full-name"
-          formControlName="full_name"
-          autocomplete="name"
+          id="email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
         />
-        @if (form.controls.full_name.touched && form.controls.full_name.invalid) {
-          <span class="-mt-1 text-[11px] text-red-800">{{ 'Enter your name.' | translate }}</span>
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <span class="-mt-1 text-[11px] text-red-800">{{ 'Enter a valid email address.' | translate }}</span>
         }
-      }
 
-      <label class="mt-1.5 text-xs font-semibold" for="email">{{ 'Email' | translate }}</label>
-      <input
-        class="min-h-[42px] w-full rounded-lg border border-border px-3 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-        id="email"
-        type="email"
-        formControlName="email"
-        autocomplete="email"
-      />
-      @if (form.controls.email.touched && form.controls.email.invalid) {
-        <span class="-mt-1 text-[11px] text-red-800">{{ 'Enter a valid email address.' | translate }}</span>
-      }
+        <label class="mt-1.5 text-xs font-semibold" for="password">{{ 'Password' | translate }}</label>
+        <input
+          class="min-h-[42px] w-full rounded-lg border border-border px-3 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
+          id="password"
+          type="password"
+          formControlName="password"
+          [autocomplete]="isRegistering() ? 'new-password' : 'current-password'"
+        />
+        @if (isRegistering()) {
+          <span class="-mt-1 text-[11px] text-muted">{{ 'Use at least 12 characters.' | translate }}</span>
+        }
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span class="-mt-1 text-[11px] text-red-800">{{ 'Password must be at least 12 characters.' | translate }}</span>
+        }
 
-      <label class="mt-1.5 text-xs font-semibold" for="password">{{ 'Password' | translate }}</label>
-      <input
-        class="min-h-[42px] w-full rounded-lg border border-border px-3 text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
-        id="password"
-        type="password"
-        formControlName="password"
-        [autocomplete]="isRegistering() ? 'new-password' : 'current-password'"
-      />
-      @if (isRegistering()) {
-        <span class="-mt-1 text-[11px] text-muted">{{ 'Use at least 12 characters.' | translate }}</span>
-      }
-      @if (form.controls.password.touched && form.controls.password.invalid) {
-        <span class="-mt-1 text-[11px] text-red-800">{{ 'Password must be at least 12 characters.' | translate }}</span>
-      }
+        @if (errorMessage()) {
+          <p
+            class="my-1 rounded-md bg-red-50 p-2.5 text-xs leading-relaxed text-red-800"
+            role="alert"
+          >
+            {{ errorMessage() }}
+          </p>
+        }
 
-      @if (errorMessage()) {
-        <p
-          class="my-1 rounded-md bg-red-50 p-2.5 text-xs leading-relaxed text-red-800"
-          role="alert"
+        <button
+          class="mt-3 min-h-[43px] rounded-lg border-0 bg-accent text-[13px] font-semibold text-white hover:bg-accent-dark disabled:cursor-wait disabled:opacity-60"
+          type="submit"
+          [disabled]="busy()"
         >
-          {{ errorMessage() }}
-        </p>
-      }
+          {{ (busy() ? 'Please wait…' : isRegistering() ? 'Create account' : 'Sign in') | translate }}
+        </button>
+      </form>
+    }
 
-      <button
-        class="mt-3 min-h-[43px] rounded-lg border-0 bg-accent text-[13px] font-semibold text-white hover:bg-accent-dark disabled:cursor-wait disabled:opacity-60"
-        type="submit"
-        [disabled]="busy()"
-      >
-        {{ (busy() ? 'Please wait…' : isRegistering() ? 'Create account' : 'Sign in') | translate }}
-      </button>
-    </form>
-
-    @if (oidcEnabled() && !isRegistering()) {
+    @if (oidcEnabled() && (!passwordLoginEnabled() || !isRegistering())) {
+      @if (passwordLoginEnabled() && !isRegistering()) {
       <div class="my-5 flex items-center gap-3 text-[11px] text-muted">
         <span class="h-px flex-1 bg-border"></span>
         {{ 'or' | translate }}
         <span class="h-px flex-1 bg-border"></span>
       </div>
+      }
       <button
         class="min-h-[43px] w-full rounded-lg border border-border bg-white text-[13px] font-semibold text-ink hover:bg-background disabled:cursor-wait disabled:opacity-60"
         type="button"
         [disabled]="busy()"
         (click)="startOidcLogin()"
       >
-        {{ 'Sign in with OpenID Connect' | translate }}
+        {{ oidcButtonCaption() }}
       </button>
     }
 
-    @if (registrationEnabled()) {
+    @if (passwordLoginEnabled() && registrationEnabled()) {
       <p class="mt-5 text-center text-xs text-muted">
         {{ (isRegistering() ? 'Already have an account?' : 'New to PAA?') | translate }}
         <button

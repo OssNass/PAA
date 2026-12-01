@@ -9,8 +9,10 @@ export interface Session {
 }
 
 export interface AuthConfig {
+  password_login_enabled: boolean;
   registration_enabled: boolean;
   oidc_enabled: boolean;
+  oidc_button_caption: string;
 }
 
 export interface UserProfile {
@@ -36,6 +38,7 @@ export interface Account {
   name: string;
   kind: 'checking' | 'savings' | 'cash' | 'virtual';
   currency: string;
+  initial_balance: string;
   bank_name: string | null;
   account_number: string | null;
   application_name: string | null;

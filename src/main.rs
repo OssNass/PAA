@@ -29,6 +29,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     )?;
     let oidc_provider = OidcProvider::from_env()?;
     let auth_config = AuthConfig::from_env()?;
+    if !auth_config.password_login_enabled() && oidc_provider.is_none() {
+        return Err("ENABLE_PASSWORD_LOGIN=false requires a configured OIDC provider".into());
+    }
     let attachment_dir =
         PathBuf::from(env::var("ATTACHMENT_DIR").unwrap_or_else(|_| "./uploads".to_owned()));
     #[cfg(not(debug_assertions))]
