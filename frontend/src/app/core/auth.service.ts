@@ -11,6 +11,7 @@ export class AuthService {
   private readonly sessionState = signal<Session | null>(this.readSession());
   private refreshRequest?: Observable<Session>;
   readonly registrationEnabled = signal(false);
+  readonly oidcEnabled = signal(false);
   readonly session = this.sessionState.asReadonly();
   readonly isAuthenticated = computed(() => this.sessionState() !== null);
 
@@ -24,9 +25,13 @@ export class AuthService {
 
   loadAuthConfig(): void {
     this.http.get<AuthConfig>('/auth/config').subscribe({
-      next: (config) => this.registrationEnabled.set(config.registration_enabled),
+      next: (config) => {
+        this.registrationEnabled.set(config.registration_enabled);
+        this.oidcEnabled.set(config.oidc_enabled);
+      },
       error: (error: unknown) => {
         this.registrationEnabled.set(false);
+        this.oidcEnabled.set(false);
         console.error('Could not load authentication configuration.', error);
       },
     });
@@ -47,6 +52,10 @@ export class AuthService {
         device_name: 'Web browser',
       })
       .pipe(tap((session) => this.save(session)));
+  }
+
+  completeOidcLogin(session: Session): void {
+    this.save(session);
   }
 
   refresh(): Observable<Session> {

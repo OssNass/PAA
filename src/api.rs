@@ -149,6 +149,7 @@ impl utoipa::Modify for BearerAuth {
 #[derive(serde::Serialize, utoipa::ToSchema)]
 struct PublicAuthConfig {
     registration_enabled: bool,
+    oidc_enabled: bool,
 }
 
 #[utoipa::path(
@@ -164,6 +165,7 @@ async fn auth_config(
 ) -> axum::Json<PublicAuthConfig> {
     axum::Json(PublicAuthConfig {
         registration_enabled: state.auth_config.registration_enabled,
+        oidc_enabled: state.oidc_provider.is_some(),
     })
 }
 

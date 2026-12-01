@@ -10,6 +10,7 @@ export interface Session {
 
 export interface AuthConfig {
   registration_enabled: boolean;
+  oidc_enabled: boolean;
 }
 
 export interface UserProfile {

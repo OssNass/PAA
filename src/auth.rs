@@ -7,9 +7,12 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
     middleware::Next,
-    response::{IntoResponse, Redirect, Response},
+    response::{Html, IntoResponse, Redirect, Response},
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use diesel::prelude::*;
 use hmac::{Hmac, Mac};
@@ -1051,7 +1054,7 @@ pub(crate) async fn oidc_start(State(state): State<AppState>) -> Result<Redirect
     path = "/auth/oidc/callback",
     params(OidcCallback),
     responses(
-        (status = 200, description = "OIDC login successful; tokens issued", body = SessionToken),
+        (status = 200, description = "OIDC login successful; session sent to the login window"),
         (status = 400, description = "Invalid callback parameters"),
         (status = 401, description = "OIDC authentication failed")
     ),
@@ -1060,7 +1063,7 @@ pub(crate) async fn oidc_start(State(state): State<AppState>) -> Result<Redirect
 pub(crate) async fn oidc_callback(
     State(state): State<AppState>,
     Query(callback): Query<OidcCallback>,
-) -> Result<Json<SessionToken>, ApiError> {
+) -> Result<Html<String>, ApiError> {
     if callback.error.is_some() {
         return Err(ApiError::unauthorized());
     }
@@ -1194,14 +1197,32 @@ pub(crate) async fn oidc_callback(
         })
     })
     .await?;
-    Ok(Json(session_token(
+    let session = session_token(
         &state,
         user_id,
         session_id,
         full_name,
         refresh_token,
         refresh_expires_at,
-    )?))
+    )?;
+    let encoded_session =
+        STANDARD.encode(serde_json::to_vec(&session).map_err(|_| ApiError::internal())?);
+    Ok(Html(format!(
+        r#"<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Sign-in complete</title>
+  <p>Sign-in complete. You can close this window.</p>
+  <script>
+    const bytes = Uint8Array.from(atob("{encoded_session}"), character => character.charCodeAt(0));
+    const session = JSON.parse(new TextDecoder().decode(bytes));
+    if (window.opener) {{
+      window.opener.postMessage({{ type: "paa-oidc-success", session }}, window.location.origin);
+      window.close();
+    }}
+  </script>
+</html>"#
+    )))
 }
 
 #[cfg(test)]
