@@ -1,24 +1,22 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { CategoryTreeSelectComponent } from '../components/category-tree-select';
+import { TransactionListComponent } from '../components/transaction-list';
 import { ApiService } from '../core/api.service';
 import { PreferencesService } from '../core/preferences.service';
 import { Account, Category, Payee, Transaction, TransactionInput } from '../core/models';
-import { iconSource } from '../core/icons';
 
 type TransactionKind = Transaction['kind'];
 
 @Component({
   imports: [
     CategoryTreeSelectComponent,
+    TransactionListComponent,
     ReactiveFormsModule,
-    CurrencyPipe,
-    DatePipe,
     TranslatePipe,
   ],
   selector: 'app-transactions-page',
@@ -27,19 +25,15 @@ type TransactionKind = Transaction['kind'];
 export class TransactionsPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   protected readonly preferences = inject(PreferencesService);
-  protected readonly transactions = signal<Transaction[]>([]);
+  protected readonly accountId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly categories = signal<Category[]>([]);
   protected readonly payees = signal<Payee[]>([]);
-  protected readonly loading = signal(true);
   protected readonly dependenciesLoading = signal(false);
   protected readonly saving = signal(false);
   protected readonly formVisible = signal(false);
   protected readonly editingId = signal<string | null>(null);
-  protected readonly hasMore = signal(true);
-  protected readonly errorMessage = signal('');
   protected readonly dependenciesError = signal('');
   protected readonly formError = signal('');
   protected readonly addingPayee = signal(false);
@@ -47,13 +41,7 @@ export class TransactionsPage implements OnInit {
   protected readonly savingPayee = signal(false);
   protected readonly payeeError = signal('');
   protected readonly successMessage = signal('');
-  protected readonly filterForm = new FormGroup({
-    account_id: new FormControl('', { nonNullable: true }),
-    kind: new FormControl('', { nonNullable: true }),
-    category_id: new FormControl('', { nonNullable: true }),
-    from: new FormControl('', { nonNullable: true }),
-    to: new FormControl('', { nonNullable: true }),
-  });
+  protected readonly transactionRefreshToken = signal(0);
   protected readonly form = new FormGroup({
     kind: new FormControl<TransactionKind>('expense', { nonNullable: true }),
     account_id: new FormControl('', { nonNullable: true }),
@@ -69,30 +57,9 @@ export class TransactionsPage implements OnInit {
       validators: [Validators.required],
     }),
   });
-  private offset = 0;
-  private readonly pageSize = 50;
-  private requestId = 0;
-  private routeInitialized = false;
-
   ngOnInit(): void {
-    this.filterForm.valueChanges.subscribe(() => this.applyFilters());
-    this.filterForm.controls.account_id.valueChanges.subscribe((accountId) => {
-      void this.router.navigate([], {
-        relativeTo: this.route,
-        queryParams: { account_id: accountId || null },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
-    });
     this.route.queryParamMap.subscribe((params) => {
-      const accountId = params.get('account_id') ?? '';
-      if (this.filterForm.controls.account_id.value !== accountId) {
-        this.filterForm.controls.account_id.setValue(accountId, { emitEvent: false });
-        this.applyFilters();
-      } else if (!this.routeInitialized) {
-        this.applyFilters();
-      }
-      this.routeInitialized = true;
+      this.accountId.set(params.get('account_id'));
     });
   }
 
@@ -248,69 +215,13 @@ export class TransactionsPage implements OnInit {
           this.preferences.translate(wasEditing ? 'Transaction updated.' : 'Transaction created.'),
         );
         this.editingId.set(null);
-        this.loadTransactions(true);
+        this.transactionRefreshToken.update((token) => token + 1);
       },
       error: (error: unknown) => {
         this.saving.set(false);
         this.formError.set(this.errorFrom(error, 'Could not save this transaction.'));
       },
     });
-  }
-
-  protected loadMore(): void {
-    this.loadTransactions(false);
-  }
-
-  protected clearFilters(): void {
-    this.filterForm.reset({ account_id: '', kind: '', category_id: '', from: '', to: '' });
-  }
-
-  protected accountNameForFilter(): string | null {
-    const accountId = this.filterForm.controls.account_id.value;
-    return this.accounts().find((account) => account.id === accountId)?.name ?? null;
-  }
-
-  protected categoryName(id: string | null): string {
-    return this.categories().find((category) => category.id === id)?.name ?? '';
-  }
-
-  protected categoryIconSource(id: string | null): string | null {
-    const category = this.categories().find((item) => item.id === id);
-    return iconSource(category?.icon_base64 ?? null);
-  }
-
-  protected hasActiveFilters(): boolean {
-    return Object.values(this.filterForm.getRawValue()).some(Boolean);
-  }
-
-  protected accountNameFor(transaction: Transaction): string {
-    if (transaction.kind === 'transfer') {
-      return `${this.accountName(transaction.source_account_id)} → ${this.accountName(transaction.target_account_id)}`;
-    }
-    return this.accountName(transaction.account_id);
-  }
-
-  protected categoryNameFor(transaction: Transaction): string {
-    return transaction.category_id ? this.categoryName(transaction.category_id) : '';
-  }
-
-  private applyFilters(): void {
-    this.loadTransactions(true);
-  }
-
-  protected titleFor(transaction: Transaction): string {
-    if (transaction.kind === 'transfer') {
-      return `${this.accountName(transaction.source_account_id)} → ${this.accountName(transaction.target_account_id)}`;
-    }
-    return (
-      this.payees().find((payee) => payee.id === transaction.payee_id)?.name ?? transaction.kind
-    );
-  }
-
-  protected currencyFor(transaction: Transaction): string {
-    const accountId =
-      transaction.kind === 'transfer' ? transaction.source_account_id : transaction.account_id;
-    return this.accounts().find((account) => account.id === accountId)?.currency ?? 'USD';
   }
 
   private loadDependencies(): void {
@@ -333,47 +244,6 @@ export class TransactionsPage implements OnInit {
         this.dependenciesLoading.set(false);
       },
     });
-  }
-
-  private loadTransactions(reset: boolean): void {
-    const requestId = ++this.requestId;
-    if (reset) {
-      this.offset = 0;
-      this.transactions.set([]);
-      this.hasMore.set(true);
-    }
-    this.loading.set(true);
-    this.errorMessage.set('');
-    const filters = this.filterForm.getRawValue();
-    this.api
-      .transactions(this.pageSize, this.offset, {
-        account_id: filters.account_id || undefined,
-        kind: filters.kind || undefined,
-        category_id: filters.category_id || undefined,
-        from: filters.from || undefined,
-        to: filters.to || undefined,
-      })
-      .subscribe({
-        next: (transactions) => {
-          if (requestId !== this.requestId) return;
-          this.transactions.update((items) => [...items, ...transactions]);
-          this.offset += transactions.length;
-          this.hasMore.set(transactions.length === this.pageSize);
-          this.loading.set(false);
-          if (!this.accounts().length || !this.categories().length || !this.payees().length) {
-            this.loadDependencies();
-          }
-        },
-        error: (error: unknown) => {
-          if (requestId !== this.requestId) return;
-          this.errorMessage.set(this.errorFrom(error, 'Could not load transactions.'));
-          this.loading.set(false);
-        },
-      });
-  }
-
-  private accountName(id: string | null): string {
-    return this.accounts().find((account) => account.id === id)?.name ?? 'Account';
   }
 
   private localDateTime(value?: string): string {

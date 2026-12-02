@@ -18,6 +18,7 @@ export interface TransactionFilters {
   account_id?: string;
   kind?: string;
   category_id?: string;
+  payee_id?: string;
   from?: string;
   to?: string;
 }

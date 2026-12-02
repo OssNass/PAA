@@ -239,7 +239,10 @@
             class="grid shrink-0 text-right text-xs font-semibold text-[#48554a] sm:gap-1"
           >
             @if (balances()[account.id]; as accountBalance) {
-              <span>
+              <span class="flex flex-col">
+                <small class="text-[10px] font-normal text-muted">
+                  {{ 'Current balance' | translate }}
+                </small>
                 {{
                   accountBalance.balance
                     | currency
@@ -249,9 +252,6 @@
                       : preferences.formatLocale()
                 }}
               </span>
-              <small class="text-[10px] font-normal text-muted">
-                {{ 'Current balance' | translate }}
-              </small>
             } @else if (balancesLoading()) {
               <small class="text-[10px] font-normal text-muted">
                 {{ 'Loading balance…' | translate }}

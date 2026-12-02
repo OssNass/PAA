@@ -452,6 +452,8 @@ pub(crate) struct TransactionFilters {
     kind: Option<String>,
     #[param(value_type = Option<String>, example = "1234567890123")]
     category_id: Option<Tsid>,
+    #[param(value_type = Option<String>, example = "1234567890123")]
+    payee_id: Option<Tsid>,
     #[param(example = "2026-01-01")]
     from: Option<NaiveDate>,
     #[param(example = "2026-12-31")]
@@ -514,6 +516,9 @@ pub(crate) async fn list_transactions(
         }
         if let Some(category_id) = filters.category_id {
             query = query.filter(transactions::category_id.eq(category_id));
+        }
+        if let Some(payee_id) = filters.payee_id {
+            query = query.filter(transactions::payee_id.eq(payee_id));
         }
         if let Some(from) = filters.from {
             query =
