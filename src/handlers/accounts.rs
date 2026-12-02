@@ -10,6 +10,7 @@ use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use super::categories::validate_icon;
 use super::owned_api::OwnedApi;
 use super::transactions::Transaction;
 use crate::{
@@ -61,6 +62,7 @@ pub(crate) struct Account {
     application_name: Option<String>,
     external_id: Option<String>,
     created_at: DateTime<Utc>,
+    icon_base64: Option<String>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -74,6 +76,7 @@ pub(crate) struct CreateAccount {
     account_number: Option<String>,
     application_name: Option<String>,
     external_id: Option<String>,
+    icon_base64: Option<String>,
 }
 
 #[derive(Insertable)]
@@ -88,6 +91,7 @@ struct NewAccount {
     account_number: Option<String>,
     application_name: Option<String>,
     external_id: Option<String>,
+    icon_base64: Option<String>,
 }
 
 #[derive(AsChangeset)]
@@ -101,6 +105,7 @@ struct AccountChangeset {
     account_number: Option<Option<String>>,
     application_name: Option<Option<String>>,
     external_id: Option<Option<String>>,
+    icon_base64: Option<Option<String>>,
 }
 
 fn trim_optional(value: Option<String>) -> Option<String> {
@@ -134,6 +139,7 @@ fn account_fields(
         Option<String>,
         Option<String>,
         Option<String>,
+        Option<String>,
     ),
     ApiError,
 > {
@@ -144,6 +150,7 @@ fn account_fields(
     let account_number = trim_optional(input.account_number);
     let application_name = trim_optional(input.application_name);
     let external_id = trim_optional(input.external_id);
+    let icon_base64 = validate_icon(input.icon_base64)?;
 
     if name.is_empty() {
         return Err(ApiError::bad_request("name is required"));
@@ -199,6 +206,7 @@ fn account_fields(
         account_number,
         application_name,
         external_id,
+        icon_base64,
     ))
 }
 
@@ -254,6 +262,7 @@ pub(crate) async fn create_account(
         account_number,
         application_name,
         external_id,
+        icon_base64,
     ) = account_fields(input)?;
 
     let new_account = NewAccount {
@@ -266,6 +275,7 @@ pub(crate) async fn create_account(
         account_number,
         application_name,
         external_id,
+        icon_base64,
     };
     OwnedApi::new(state.pool, user.user_id)
         .create(move |connection, _user_id| {
@@ -307,6 +317,7 @@ pub(crate) async fn update_account(
         account_number,
         application_name,
         external_id,
+        icon_base64,
     ) = account_fields(input)?;
     let changes = AccountChangeset {
         name,
@@ -317,6 +328,7 @@ pub(crate) async fn update_account(
         account_number: Some(account_number),
         application_name: Some(application_name),
         external_id: Some(external_id),
+        icon_base64: Some(icon_base64),
     };
     let account = run_db(state.pool, move |connection| {
         diesel::update(

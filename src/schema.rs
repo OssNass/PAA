@@ -47,6 +47,7 @@ diesel::table! {
         application_name -> Nullable<Text>,
         external_id -> Nullable<Text>,
         created_at -> Timestamptz,
+        icon_base64 -> Nullable<Text>,
     }
 }
 

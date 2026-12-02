@@ -1,5 +1,7 @@
 <section class="mb-8 mt-3.5 max-w-[650px] sm:mb-9">
-  <p class="mb-3 text-[10px] font-bold tracking-[.15em] text-accent">{{ 'YOUR FINANCES, IN ONE PLACE' | translate }}</p>
+  <p class="mb-3 text-[10px] font-bold tracking-[.15em] text-accent">
+    {{ 'YOUR FINANCES, IN ONE PLACE' | translate }}
+  </p>
   <h1 class="m-0 text-[clamp(30px,5vw,42px)] font-semibold leading-tight tracking-[-.055em]">
     {{ 'A clearer view of your money.' | translate }}
   </h1>
@@ -21,7 +23,9 @@
   >
     <header class="mb-4 flex items-start justify-between gap-3">
       <div>
-        <p class="mb-1.5 text-[9px] font-bold tracking-[.15em] text-accent">{{ 'RECENT ACTIVITY' | translate }}</p>
+        <p class="mb-1.5 text-[9px] font-bold tracking-[.15em] text-accent">
+          {{ 'RECENT ACTIVITY' | translate }}
+        </p>
         <h2 id="latest-heading" class="m-0 text-[15px] font-semibold tracking-tight">
           {{ 'Latest transactions' | translate }}
         </h2>
@@ -67,10 +71,14 @@
               {{ transaction.kind === 'income' ? '+' : transaction.kind === 'expense' ? '−' : '↔' }}
             </span>
             <div class="min-w-0 flex-1">
-              <h3 class="m-0 truncate text-xs font-semibold">{{ titleFor(transaction) | translate }}</h3>
+              <h3 class="m-0 truncate text-xs font-semibold">
+                {{ titleFor(transaction) | translate }}
+              </h3>
               <p class="mt-1 truncate text-[10px] text-muted">
                 {{ accountNameFor(transaction) }} <span class="mx-1">·</span>
-                {{ transaction.occurred_at | date: 'medium':undefined:preferences.formatLocale() }}
+                {{
+                  transaction.occurred_at | date: 'medium' : undefined : preferences.formatLocale()
+                }}
               </p>
             </div>
             <span
@@ -80,7 +88,11 @@
               {{ transaction.kind === 'expense' ? '−' : transaction.kind === 'income' ? '+' : '' }}
               {{
                 transaction.amount
-                  | currency: currencyFor(transaction):'symbol':'1.2-2':preferences.formatLocale()
+                  | currency
+                    : currencyFor(transaction)
+                    : 'symbol'
+                    : '1.2-2'
+                    : preferences.formatLocale()
               }}
             </span>
           </article>
@@ -95,9 +107,11 @@
   >
     <header class="mb-4 flex items-start justify-between gap-3">
       <div>
-        <p class="mb-1.5 text-[9px] font-bold tracking-[.15em] text-accent">{{ 'ACCOUNT ACTIVITY' | translate }}</p>
+        <p class="mb-1.5 text-[9px] font-bold tracking-[.15em] text-accent">
+          {{ 'ACCOUNT BALANCES' | translate }}
+        </p>
         <h2 id="used-accounts-heading" class="m-0 text-[15px] font-semibold tracking-tight">
-          {{ 'Most used accounts' | translate }}
+          {{ 'Your accounts' | translate }}
         </h2>
       </div>
       <a
@@ -141,6 +155,21 @@
               <p class="mt-1 truncate text-[10px] capitalize text-muted">
                 {{ item.account.kind | translate }} · {{ item.account.currency }}
               </p>
+              <p class="mt-1 truncate text-[10px] font-semibold text-[#48554a]">
+                @if (balances()[item.account.id]; as accountBalance) {
+                  {{
+                    accountBalance.balance
+                      | currency
+                        : accountBalance.currency
+                        : 'symbol'
+                        : '1.2-2'
+                        : preferences.formatLocale()
+                  }}
+                  <span class="font-normal text-muted">{{ 'Current balance' | translate }}</span>
+                } @else if (balancesLoading()) {
+                  <span class="font-normal text-muted">{{ 'Loading balance…' | translate }}</span>
+                }
+              </p>
             </div>
             <span class="grid justify-items-end text-xs font-bold tabular-nums text-[#414e43]">
               {{ item.count }}
@@ -152,7 +181,10 @@
         }
       </div>
       <p class="mt-2.5 text-[9px] leading-relaxed text-[#929a90]">
-        {{ 'Ranked by activity across your latest 100 transactions.' | translate }}
+        {{
+          'Balances are shown for every account. Activity counts use your latest 100 transactions.'
+            | translate
+        }}
       </p>
     }
   </section>

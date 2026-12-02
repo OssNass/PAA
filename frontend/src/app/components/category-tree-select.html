@@ -1,0 +1,61 @@
+<div class="relative">
+  <button
+    type="button"
+    class="flex min-h-10 w-full items-center gap-2 rounded-md border border-border bg-white px-2.5 text-left text-xs font-normal text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
+    [attr.aria-expanded]="expanded()"
+    [attr.aria-label]="ariaLabel() | translate"
+    aria-haspopup="listbox"
+    (click)="toggle()"
+    (keydown.escape)="close()"
+  >
+    @if (selectedCategory(); as selected) {
+      @if (categoryIconSource(selected.icon_base64); as icon) {
+        <img class="size-5 shrink-0 rounded object-contain" [src]="icon" alt="" />
+      } @else {
+        <span class="size-2 shrink-0 rounded-sm bg-[#8da38a]" aria-hidden="true"></span>
+      }
+      <span class="min-w-0 flex-1 truncate">{{ selected.name }}</span>
+    } @else {
+      <span class="min-w-0 flex-1 truncate text-muted">{{ placeholder() | translate }}</span>
+    }
+    <span class="text-muted" aria-hidden="true">▾</span>
+  </button>
+  @if (expanded()) {
+    <div
+      class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-border bg-white py-1 shadow-lg"
+      role="listbox"
+      (keydown.escape)="close()"
+    >
+      @if (placeholder()) {
+        <button
+          type="button"
+          class="flex min-h-9 w-full items-center gap-2 px-3 text-left text-xs text-muted hover:bg-[#f7f8f5]"
+          role="option"
+          [attr.aria-selected]="!value()"
+          (click)="select('')"
+        >
+          {{ placeholder() | translate }}
+        </button>
+      }
+      @for (option of treeOptions(); track option.category.id) {
+        <button
+          type="button"
+          class="flex min-h-9 w-full items-center gap-2 px-3 text-left text-xs hover:bg-[#f7f8f5]"
+          role="option"
+          [style.padding-inline-start.px]="12 + option.depth * 16"
+          [attr.aria-selected]="value() === option.category.id"
+          (click)="select(option.category.id)"
+        >
+          @if (categoryIconSource(option.category.icon_base64); as icon) {
+            <img class="size-5 shrink-0 rounded object-contain" [src]="icon" alt="" />
+          } @else {
+            <span class="size-2 shrink-0 rounded-sm bg-[#8da38a]" aria-hidden="true"></span>
+          }
+          <span class="min-w-0 truncate">{{ option.category.name }}</span>
+        </button>
+      } @empty {
+        <p class="m-0 px-3 py-2 text-xs text-muted">{{ 'No categories yet.' | translate }}</p>
+      }
+    </div>
+  }
+</div>

@@ -1,24 +1,31 @@
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { Account } from '../core/models';
+import { Account, AccountBalance } from '../core/models';
 import { ApiService } from '../core/api.service';
 import { getCurrencies } from '../core/currencies';
 import { PreferencesService } from '../core/preferences.service';
+import { iconSource } from '../core/icons';
+import { IconPickerComponent } from '../components/icon-picker';
 
 type AccountKind = Account['kind'];
 
 @Component({
-  imports: [ReactiveFormsModule, TranslatePipe],
+  imports: [CurrencyPipe, IconPickerComponent, ReactiveFormsModule, RouterLink, TranslatePipe],
   selector: 'app-accounts-page',
   templateUrl: './accounts-page.html',
 })
 export class AccountsPage implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly preferences = inject(PreferencesService);
+  protected readonly preferences = inject(PreferencesService);
   protected readonly currencies = signal(getCurrencies());
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly balances = signal<Record<string, AccountBalance>>({});
+  protected readonly balancesLoading = signal(true);
+  protected readonly balanceErrorMessage = signal('');
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly formVisible = signal(false);
@@ -26,6 +33,7 @@ export class AccountsPage implements OnInit {
   protected readonly errorMessage = signal('');
   protected readonly formError = signal('');
   protected readonly successMessage = signal('');
+  protected readonly accountIcon = signal<string | null>(null);
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     kind: new FormControl<AccountKind>('checking', { nonNullable: true }),
@@ -42,6 +50,7 @@ export class AccountsPage implements OnInit {
     application_name: new FormControl('', { nonNullable: true }),
     external_id: new FormControl('', { nonNullable: true }),
   });
+  private balanceRequestId = 0;
 
   ngOnInit(): void {
     this.loadAccounts();
@@ -67,6 +76,7 @@ export class AccountsPage implements OnInit {
       application_name: '',
       external_id: '',
     });
+    this.accountIcon.set(null);
     this.updateKindValidators();
     this.formVisible.set(true);
     this.formError.set('');
@@ -92,6 +102,7 @@ export class AccountsPage implements OnInit {
       application_name: account.application_name ?? '',
       external_id: account.external_id ?? '',
     });
+    this.accountIcon.set(account.icon_base64);
     this.updateKindValidators();
     this.formVisible.set(true);
     this.formError.set('');
@@ -132,6 +143,7 @@ export class AccountsPage implements OnInit {
       account_number: value.account_number.trim() || null,
       application_name: value.application_name.trim() || null,
       external_id: value.external_id.trim() || null,
+      icon_base64: this.accountIcon(),
     };
     const wasEditing = !!this.editingId();
     this.saving.set(true);
@@ -160,10 +172,31 @@ export class AccountsPage implements OnInit {
       next: (accounts) => {
         this.accounts.set(accounts);
         this.loading.set(false);
+        this.loadBalances(accounts);
       },
       error: (error: unknown) => {
         this.errorMessage.set(this.errorFrom(error, 'Could not load accounts.'));
         this.loading.set(false);
+        this.balancesLoading.set(false);
+      },
+    });
+  }
+
+  private loadBalances(accounts: Account[]): void {
+    const requestId = ++this.balanceRequestId;
+    this.balances.set({});
+    this.balanceErrorMessage.set('');
+    this.balancesLoading.set(true);
+    this.api.accountBalances(accounts).subscribe({
+      next: (balances) => {
+        if (requestId !== this.balanceRequestId) return;
+        this.balances.set(balances);
+        this.balancesLoading.set(false);
+      },
+      error: (error: unknown) => {
+        if (requestId !== this.balanceRequestId) return;
+        this.balanceErrorMessage.set(this.errorFrom(error, 'Could not load account balances.'));
+        this.balancesLoading.set(false);
       },
     });
   }
@@ -172,5 +205,9 @@ export class AccountsPage implements OnInit {
     return error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
       ? error.error.error
       : this.preferences.translate(fallback);
+  }
+
+  protected accountIconSource(icon: string | null): string | null {
+    return iconSource(icon);
   }
 }

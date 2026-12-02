@@ -3,25 +3,27 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { AppLocale, PreferredLanguage, PreferencesService } from '../core/preferences.service';
 import { AuthSessionSummary, Category, Payee, UserProfile } from '../core/models';
-
-interface FontAwesomeChoice {
-  name: string;
-  icon: IconDefinition;
-}
+import { iconSource } from '../core/icons';
+import { IconPickerComponent } from '../components/icon-picker';
+import { CategoryTreeSelectComponent } from '../components/category-tree-select';
 
 @Component({
-  imports: [DatePipe, ReactiveFormsModule, TranslatePipe],
+  imports: [
+    CategoryTreeSelectComponent,
+    DatePipe,
+    IconPickerComponent,
+    ReactiveFormsModule,
+    TranslatePipe,
+  ],
   selector: 'app-settings-page',
   templateUrl: './settings-page.html',
 })
 export class SettingsPage implements OnInit {
-  private static readonly maxIconBytes = 512 * 1024;
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   protected readonly preferences = inject(PreferencesService);
@@ -42,9 +44,6 @@ export class SettingsPage implements OnInit {
   protected readonly savingPassword = signal(false);
   protected readonly revokingSessionId = signal<string | null>(null);
   protected readonly categoryIcon = signal<string | null>(null);
-  protected readonly iconSearch = signal('');
-  protected readonly fontAwesomeChoices = signal<FontAwesomeChoice[]>([]);
-  protected readonly fontAwesomeLoading = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly categoryError = signal('');
   protected readonly payeeError = signal('');
@@ -212,7 +211,6 @@ export class SettingsPage implements OnInit {
   }
 
   protected startCategoryCreate(): void {
-    this.loadFontAwesomeChoices();
     this.editingCategoryId.set(null);
     this.categoryForm.reset({ name: '', parent_id: '' });
     this.categoryIcon.set(null);
@@ -222,7 +220,6 @@ export class SettingsPage implements OnInit {
   }
 
   protected startCategoryEdit(category: Category): void {
-    this.loadFontAwesomeChoices();
     this.editingCategoryId.set(category.id);
     this.categoryForm.reset({ name: category.name, parent_id: category.parent_id ?? '' });
     this.categoryIcon.set(category.icon_base64);
@@ -238,120 +235,13 @@ export class SettingsPage implements OnInit {
     this.categoryError.set('');
   }
 
-  protected async onCategoryIconSelected(event: Event): Promise<void> {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
+  protected onCategoryIconChange(icon: string | null): void {
+    this.categoryIcon.set(icon);
     this.categoryError.set('');
-    try {
-      if (file.size > SettingsPage.maxIconBytes) {
-        this.categoryError.set(
-          this.preferences.translate('Choose an image no larger than 512 KiB.'),
-        );
-        return;
-      }
-
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (!this.uploadImageMimeType(bytes)) {
-        this.categoryError.set(this.preferences.translate('Choose a PNG, JPEG, or ICO image.'));
-        return;
-      }
-
-      let binary = '';
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-      }
-      this.categoryIcon.set(btoa(binary));
-    } catch {
-      this.categoryError.set(
-        this.preferences.translate('Could not read the selected image. Please try again.'),
-      );
-    } finally {
-      input.value = '';
-    }
-  }
-
-  protected removeCategoryIcon(): void {
-    this.categoryIcon.set(null);
-    this.categoryError.set('');
-  }
-
-  protected onIconSearch(event: Event): void {
-    this.iconSearch.set((event.currentTarget as HTMLInputElement).value);
-  }
-
-  protected filteredFontAwesomeChoices(): FontAwesomeChoice[] {
-    const query = this.iconSearch().trim().toLowerCase();
-    const choices = this.fontAwesomeChoices();
-    const matches = query
-      ? choices.filter((choice) => choice.name.toLowerCase().includes(query))
-      : choices;
-    return matches.slice(0, 60);
-  }
-
-  protected iconViewBox(icon: IconDefinition): string {
-    return `0 0 ${icon.icon[0]} ${icon.icon[1]}`;
-  }
-
-  protected iconPaths(icon: IconDefinition): string[] {
-    const paths = icon.icon[4];
-    return Array.isArray(paths) ? paths : [paths];
-  }
-
-  protected async selectFontAwesomeIcon(icon: IconDefinition): Promise<void> {
-    this.categoryError.set('');
-    try {
-      const [width, height, , , paths] = icon.icon;
-      const pathElements = (Array.isArray(paths) ? paths : [paths])
-        .map((path) => `<path fill="#4d7050" d="${path}"/>`)
-        .join('');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 ${width} ${height}">${pathElements}</svg>`;
-      const image = new Image();
-      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-      try {
-        image.src = url;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = 128;
-        canvas.height = 128;
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Canvas is unavailable.');
-        const scale = Math.min(128 / width, 128 / height);
-        const renderWidth = width * scale;
-        const renderHeight = height * scale;
-        context.drawImage(
-          image,
-          (128 - renderWidth) / 2,
-          (128 - renderHeight) / 2,
-          renderWidth,
-          renderHeight,
-        );
-        this.categoryIcon.set(canvas.toDataURL('image/png').split(',')[1] ?? null);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    } catch {
-      this.categoryError.set(
-        this.preferences.translate('Could not create this icon. Please choose another one.'),
-      );
-    }
   }
 
   protected categoryIconSource(icon: string | null): string | null {
-    if (!icon) return null;
-    const mimeType = icon.startsWith('iVBORw0KGgo')
-      ? 'image/png'
-      : icon.startsWith('/9j/')
-        ? 'image/jpeg'
-        : icon.startsWith('R0lGOD')
-          ? 'image/gif'
-          : icon.startsWith('UklGR')
-            ? 'image/webp'
-            : icon.startsWith('AAAB')
-              ? 'image/x-icon'
-              : null;
-    return mimeType ? `data:${mimeType};base64,${icon}` : null;
+    return iconSource(icon);
   }
 
   protected saveCategory(): void {
@@ -505,47 +395,5 @@ export class SettingsPage implements OnInit {
     return error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
       ? error.error.error
       : this.preferences.translate(fallback);
-  }
-
-  private loadFontAwesomeChoices(): void {
-    if (this.fontAwesomeChoices().length || this.fontAwesomeLoading()) return;
-    this.fontAwesomeLoading.set(true);
-    import('@fortawesome/free-solid-svg-icons')
-      .then(({ fas }) => {
-        this.fontAwesomeChoices.set(
-          Object.entries(fas)
-            .map(([name, icon]) => ({ name, icon }))
-            .sort((left, right) => left.name.localeCompare(right.name)),
-        );
-      })
-      .catch(() => {
-        this.categoryError.set(
-          this.preferences.translate('Could not load the Font Awesome icon library.'),
-        );
-      })
-      .finally(() => this.fontAwesomeLoading.set(false));
-  }
-
-  private uploadImageMimeType(bytes: Uint8Array): string | null {
-    if (
-      bytes.length >= 8 &&
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47 &&
-      bytes[4] === 0x0d &&
-      bytes[5] === 0x0a &&
-      bytes[6] === 0x1a &&
-      bytes[7] === 0x0a
-    ) {
-      return 'image/png';
-    }
-    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-      return 'image/jpeg';
-    }
-    if (bytes.length >= 6 && bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1 && bytes[3] === 0) {
-      return 'image/x-icon';
-    }
-    return null;
   }
 }

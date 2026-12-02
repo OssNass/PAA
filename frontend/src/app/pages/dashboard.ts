@@ -6,7 +6,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { PreferencesService } from '../core/preferences.service';
-import { Account, Payee, Transaction } from '../core/models';
+import { Account, AccountBalance, Payee, Transaction } from '../core/models';
 
 interface AccountUsage {
   account: Account;
@@ -22,6 +22,8 @@ export class Dashboard implements OnInit {
   private readonly api = inject(ApiService);
   protected readonly preferences = inject(PreferencesService);
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly balances = signal<Record<string, AccountBalance>>({});
+  protected readonly balancesLoading = signal(true);
   protected readonly payees = signal<Payee[]>([]);
   protected readonly transactions = signal<Transaction[]>([]);
   protected readonly accountUsage = signal<AccountUsage[]>([]);
@@ -40,6 +42,7 @@ export class Dashboard implements OnInit {
         this.payees.set(payees);
         this.accountUsage.set(this.rankAccounts(accounts, transactions));
         this.loading.set(false);
+        this.loadBalances(accounts);
       },
       error: (error: unknown) => {
         this.errorMessage.set(
@@ -48,6 +51,23 @@ export class Dashboard implements OnInit {
             : this.preferences.translate('Could not load your dashboard. Please try again.'),
         );
         this.loading.set(false);
+      },
+    });
+  }
+
+  private loadBalances(accounts: Account[]): void {
+    this.api.accountBalances(accounts).subscribe({
+      next: (balances) => {
+        this.balances.set(balances);
+        this.balancesLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.errorMessage.set(
+          error instanceof HttpErrorResponse && typeof error.error?.error === 'string'
+            ? error.error.error
+            : this.preferences.translate('Could not load account balances.'),
+        );
+        this.balancesLoading.set(false);
       },
     });
   }
@@ -89,11 +109,9 @@ export class Dashboard implements OnInit {
         }
       }
     }
-    return [...counts.entries()]
-      .map(([id, count]) => ({ account: accounts.find((account) => account.id === id), count }))
-      .filter((usage): usage is AccountUsage & { account: Account } => !!usage.account)
-      .sort((left, right) => right.count - left.count)
-      .slice(0, 5);
+    return accounts
+      .map((account) => ({ account, count: counts.get(account.id) ?? 0 }))
+      .sort((left, right) => right.count - left.count);
   }
 
   private accountName(id: string | null): string {

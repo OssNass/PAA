@@ -1,22 +1,33 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
+import { CategoryTreeSelectComponent } from '../components/category-tree-select';
 import { ApiService } from '../core/api.service';
 import { PreferencesService } from '../core/preferences.service';
 import { Account, Category, Payee, Transaction, TransactionInput } from '../core/models';
+import { iconSource } from '../core/icons';
 
 type TransactionKind = Transaction['kind'];
 
 @Component({
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, TranslatePipe],
+  imports: [
+    CategoryTreeSelectComponent,
+    ReactiveFormsModule,
+    CurrencyPipe,
+    DatePipe,
+    TranslatePipe,
+  ],
   selector: 'app-transactions-page',
   templateUrl: './transactions-page.html',
 })
 export class TransactionsPage implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly preferences = inject(PreferencesService);
   protected readonly transactions = signal<Transaction[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -36,6 +47,13 @@ export class TransactionsPage implements OnInit {
   protected readonly savingPayee = signal(false);
   protected readonly payeeError = signal('');
   protected readonly successMessage = signal('');
+  protected readonly filterForm = new FormGroup({
+    account_id: new FormControl('', { nonNullable: true }),
+    kind: new FormControl('', { nonNullable: true }),
+    category_id: new FormControl('', { nonNullable: true }),
+    from: new FormControl('', { nonNullable: true }),
+    to: new FormControl('', { nonNullable: true }),
+  });
   protected readonly form = new FormGroup({
     kind: new FormControl<TransactionKind>('expense', { nonNullable: true }),
     account_id: new FormControl('', { nonNullable: true }),
@@ -53,9 +71,29 @@ export class TransactionsPage implements OnInit {
   });
   private offset = 0;
   private readonly pageSize = 50;
+  private requestId = 0;
+  private routeInitialized = false;
 
   ngOnInit(): void {
-    this.loadTransactions(true);
+    this.filterForm.valueChanges.subscribe(() => this.applyFilters());
+    this.filterForm.controls.account_id.valueChanges.subscribe((accountId) => {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { account_id: accountId || null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+    this.route.queryParamMap.subscribe((params) => {
+      const accountId = params.get('account_id') ?? '';
+      if (this.filterForm.controls.account_id.value !== accountId) {
+        this.filterForm.controls.account_id.setValue(accountId, { emitEvent: false });
+        this.applyFilters();
+      } else if (!this.routeInitialized) {
+        this.applyFilters();
+      }
+      this.routeInitialized = true;
+    });
   }
 
   protected startCreate(): void {
@@ -223,6 +261,43 @@ export class TransactionsPage implements OnInit {
     this.loadTransactions(false);
   }
 
+  protected clearFilters(): void {
+    this.filterForm.reset({ account_id: '', kind: '', category_id: '', from: '', to: '' });
+  }
+
+  protected accountNameForFilter(): string | null {
+    const accountId = this.filterForm.controls.account_id.value;
+    return this.accounts().find((account) => account.id === accountId)?.name ?? null;
+  }
+
+  protected categoryName(id: string | null): string {
+    return this.categories().find((category) => category.id === id)?.name ?? '';
+  }
+
+  protected categoryIconSource(id: string | null): string | null {
+    const category = this.categories().find((item) => item.id === id);
+    return iconSource(category?.icon_base64 ?? null);
+  }
+
+  protected hasActiveFilters(): boolean {
+    return Object.values(this.filterForm.getRawValue()).some(Boolean);
+  }
+
+  protected accountNameFor(transaction: Transaction): string {
+    if (transaction.kind === 'transfer') {
+      return `${this.accountName(transaction.source_account_id)} → ${this.accountName(transaction.target_account_id)}`;
+    }
+    return this.accountName(transaction.account_id);
+  }
+
+  protected categoryNameFor(transaction: Transaction): string {
+    return transaction.category_id ? this.categoryName(transaction.category_id) : '';
+  }
+
+  private applyFilters(): void {
+    this.loadTransactions(true);
+  }
+
   protected titleFor(transaction: Transaction): string {
     if (transaction.kind === 'transfer') {
       return `${this.accountName(transaction.source_account_id)} → ${this.accountName(transaction.target_account_id)}`;
@@ -230,15 +305,6 @@ export class TransactionsPage implements OnInit {
     return (
       this.payees().find((payee) => payee.id === transaction.payee_id)?.name ?? transaction.kind
     );
-  }
-
-  protected subtitleFor(transaction: Transaction): string {
-    if (transaction.kind === 'transfer') {
-      return `${this.accountName(transaction.source_account_id)} to ${this.accountName(transaction.target_account_id)}`;
-    }
-    const category =
-      this.categories().find((item) => item.id === transaction.category_id)?.name ?? '';
-    return [this.accountName(transaction.account_id), category].filter(Boolean).join(' · ');
   }
 
   protected currencyFor(transaction: Transaction): string {
@@ -270,6 +336,7 @@ export class TransactionsPage implements OnInit {
   }
 
   private loadTransactions(reset: boolean): void {
+    const requestId = ++this.requestId;
     if (reset) {
       this.offset = 0;
       this.transactions.set([]);
@@ -277,21 +344,32 @@ export class TransactionsPage implements OnInit {
     }
     this.loading.set(true);
     this.errorMessage.set('');
-    this.api.transactions(this.pageSize, this.offset).subscribe({
-      next: (transactions) => {
-        this.transactions.update((items) => [...items, ...transactions]);
-        this.offset += transactions.length;
-        this.hasMore.set(transactions.length === this.pageSize);
-        this.loading.set(false);
-        if (!this.accounts().length || !this.categories().length || !this.payees().length) {
-          this.loadDependencies();
-        }
-      },
-      error: (error: unknown) => {
-        this.errorMessage.set(this.errorFrom(error, 'Could not load transactions.'));
-        this.loading.set(false);
-      },
-    });
+    const filters = this.filterForm.getRawValue();
+    this.api
+      .transactions(this.pageSize, this.offset, {
+        account_id: filters.account_id || undefined,
+        kind: filters.kind || undefined,
+        category_id: filters.category_id || undefined,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+      })
+      .subscribe({
+        next: (transactions) => {
+          if (requestId !== this.requestId) return;
+          this.transactions.update((items) => [...items, ...transactions]);
+          this.offset += transactions.length;
+          this.hasMore.set(transactions.length === this.pageSize);
+          this.loading.set(false);
+          if (!this.accounts().length || !this.categories().length || !this.payees().length) {
+            this.loadDependencies();
+          }
+        },
+        error: (error: unknown) => {
+          if (requestId !== this.requestId) return;
+          this.errorMessage.set(this.errorFrom(error, 'Could not load transactions.'));
+          this.loading.set(false);
+        },
+      });
   }
 
   private accountName(id: string | null): string {

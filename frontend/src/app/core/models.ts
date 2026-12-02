@@ -43,6 +43,7 @@ export interface Account {
   account_number: string | null;
   application_name: string | null;
   external_id: string | null;
+  icon_base64: string | null;
 }
 
 export interface AccountBalance {

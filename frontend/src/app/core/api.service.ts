@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, map, of } from 'rxjs';
 import {
   Account,
   AccountBalance,
@@ -13,6 +13,14 @@ import {
   TransactionInput,
   UserProfile,
 } from './models';
+
+export interface TransactionFilters {
+  account_id?: string;
+  kind?: string;
+  category_id?: string;
+  from?: string;
+  to?: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -67,14 +75,31 @@ export class ApiService {
     return this.get<AccountBalance>(`/accounts/${encodeURIComponent(id)}/balance`);
   }
 
+  accountBalances(accounts: Account[]): Observable<Record<string, AccountBalance>> {
+    if (accounts.length === 0) return of({});
+    return forkJoin(accounts.map((account) => this.accountBalance(account.id))).pipe(
+      map((balances) =>
+        Object.fromEntries(balances.map((balance) => [balance.account_id, balance])),
+      ),
+    );
+  }
+
   saveAccount(account: Omit<Account, 'id'>, id?: string): Observable<Account> {
     return id
       ? this.put(`/accounts/${encodeURIComponent(id)}`, account)
       : this.post('/accounts', account);
   }
 
-  transactions(limit = 100, offset = 0): Observable<Transaction[]> {
-    return this.get<Transaction[]>(`/transactions?limit=${limit}&offset=${offset}`);
+  transactions(
+    limit = 100,
+    offset = 0,
+    filters: TransactionFilters = {},
+  ): Observable<Transaction[]> {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    return this.get<Transaction[]>(`/transactions?${params.toString()}`);
   }
 
   saveTransaction(input: TransactionInput, id?: string): Observable<Transaction> {

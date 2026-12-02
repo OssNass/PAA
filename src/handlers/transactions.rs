@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
 };
 use bigdecimal::BigDecimal;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -448,6 +448,14 @@ pub(crate) async fn update_transaction(
 pub(crate) struct TransactionFilters {
     #[param(value_type = Option<String>, example = "1234567890123")]
     account_id: Option<Tsid>,
+    #[param(example = "expense")]
+    kind: Option<String>,
+    #[param(value_type = Option<String>, example = "1234567890123")]
+    category_id: Option<Tsid>,
+    #[param(example = "2026-01-01")]
+    from: Option<NaiveDate>,
+    #[param(example = "2026-12-31")]
+    to: Option<NaiveDate>,
     limit: Option<i64>,
     offset: Option<i64>,
 }
@@ -458,6 +466,7 @@ pub(crate) struct TransactionFilters {
     params(TransactionFilters),
     responses(
         (status = 200, description = "Transactions for the authenticated user", body = [Transaction]),
+        (status = 400, description = "Invalid transaction filters"),
         (status = 401, description = "Authentication required")
     ),
     security(("BearerAuth" = [])),
@@ -468,6 +477,25 @@ pub(crate) async fn list_transactions(
     Extension(user): Extension<AuthUser>,
     Query(filters): Query<TransactionFilters>,
 ) -> Result<Json<Vec<Transaction>>, ApiError> {
+    if filters
+        .kind
+        .as_ref()
+        .is_some_and(|kind| !matches!(kind.as_str(), "income" | "expense" | "transfer"))
+    {
+        return Err(ApiError::bad_request(
+            "kind must be income, expense, or transfer",
+        ));
+    }
+    if filters
+        .from
+        .zip(filters.to)
+        .is_some_and(|(from, to)| from > to)
+    {
+        return Err(ApiError::bad_request(
+            "from date must be on or before to date",
+        ));
+    }
+
     let result = run_db(state.pool, move |connection| {
         let mut query = transactions::table
             .filter(transactions::user_id.eq(user.user_id))
@@ -480,6 +508,20 @@ pub(crate) async fn list_transactions(
                     .or(transactions::source_account_id.eq(account_id))
                     .or(transactions::target_account_id.eq(account_id)),
             );
+        }
+        if let Some(kind) = filters.kind {
+            query = query.filter(transactions::kind.eq(kind));
+        }
+        if let Some(category_id) = filters.category_id {
+            query = query.filter(transactions::category_id.eq(category_id));
+        }
+        if let Some(from) = filters.from {
+            query =
+                query.filter(transactions::occurred_at.ge(from.and_time(NaiveTime::MIN).and_utc()));
+        }
+        if let Some(to) = filters.to.and_then(|date| date.succ_opt()) {
+            query =
+                query.filter(transactions::occurred_at.lt(to.and_time(NaiveTime::MIN).and_utc()));
         }
         query
             .order(transactions::occurred_at.desc())

@@ -9,8 +9,8 @@ payees. Password changes require the current password and are available only
 for accounts not provided by OIDC. When adding an income or expense, select
 “Add a new payee…” in the payee dropdown to create and select one without
 leaving the transaction form. Account currencies are selected from the
-browser's supported currency list. Categories can have optional icons up to
-512 KiB. The icon picker searches the Font Awesome free solid catalog; selected
+browser's supported currency list. Accounts and categories can have optional
+icons up to 512 KiB. The icon picker searches the Font Awesome free solid catalog; selected
 icons are rasterized and stored as PNG base64. Device uploads accept PNG, JPEG,
 and ICO files. Font Awesome Free icons are attributed in the picker and are
 licensed under CC BY 4.0.

@@ -70,7 +70,7 @@ fn is_supported_image(bytes: &[u8]) -> bool {
             && u16::from_le_bytes([bytes[4], bytes[5]]) > 0)
 }
 
-fn validate_icon(icon: Option<String>) -> Result<Option<String>, ApiError> {
+pub(super) fn validate_icon(icon: Option<String>) -> Result<Option<String>, ApiError> {
     let Some(icon) = icon else {
         return Ok(None);
     };
@@ -79,7 +79,7 @@ fn validate_icon(icon: Option<String>) -> Result<Option<String>, ApiError> {
         .map_err(|_| ApiError::bad_request("icon_base64 must contain valid base64 data"))?;
     if bytes.len() > MAX_ICON_BYTES {
         return Err(ApiError::bad_request(
-            "category icons must be no larger than 512 KiB",
+            "icons must be no larger than 512 KiB",
         ));
     }
     if !is_supported_image(&bytes) {
